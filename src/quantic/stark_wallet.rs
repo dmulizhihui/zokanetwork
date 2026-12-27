@@ -371,8 +371,7 @@ impl Light {
         let mut temporary = self.path.as_os_str().to_os_string();
         temporary.push(".new");
         let temporary = PathBuf::from(temporary);
-        fs::write(&temporary, &bytes).map_err(error)?;
-        fs::rename(&temporary, &self.path).map_err(error)?;
+        write_file_atomically(&self.path, &bytes)?;
         if self.retire_pending {
             let old = stark_cli::pending_path(&self.wallet_path);
             let mut done = old.as_os_str().to_os_string();
@@ -381,6 +380,22 @@ impl Light {
         }
         Ok(())
     }
+}
+
+fn write_file_atomically(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let mut temporary = path.as_os_str().to_os_string();
+    temporary.push(".new");
+    let temporary = PathBuf::from(temporary);
+    let mut file = fs::File::create(&temporary).map_err(error)?;
+    file.write_all(bytes).map_err(error)?;
+    file.sync_all().map_err(error)?;
+    fs::rename(&temporary, path).map_err(error)?;
+    #[cfg(unix)]
+    if let Some(parent) = path.parent() {
+        let directory = fs::File::open(parent).map_err(error)?;
+        directory.sync_all().map_err(error)?;
+    }
+    Ok(())
 }
 
 /// `<name>.json.light`, beside the wallet.
