@@ -266,11 +266,7 @@ impl Wallet {
 
     fn save_withdrawals(&self) -> Result<(), (i64, String)> {
         let bytes = serde_json::to_vec_pretty(&self.withdrawals).map_err(internal)?;
-        let mut temporary = self.withdrawals_path.as_os_str().to_os_string();
-        temporary.push(".new");
-        let temporary = PathBuf::from(temporary);
-        fs::write(&temporary, bytes).map_err(internal)?;
-        fs::rename(&temporary, &self.withdrawals_path).map_err(internal)
+        super::write_file_atomically(&self.withdrawals_path, &bytes).map_err(internal)
     }
 
     fn ready(&self) -> Result<(), (i64, String)> {
